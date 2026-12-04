@@ -284,6 +284,12 @@
                     "scope": "resource",
                     "markdownDescription": "%config.script%"
                 },
+                "pitwall.command": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "resource",
+                    "markdownDescription": "%config.command%"
+                },
                 "pitwall.workingFolder": {
                     "type": "string",
                     "default": "",

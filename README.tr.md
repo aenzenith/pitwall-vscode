@@ -69,13 +69,14 @@ Toplu komutlar bütün pencereleri kapsar; başka pencerenin projesi için iş o
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
 | `pitwall.script` | `dev` | Çalıştırılacak npm script'i. |
+| `pitwall.command` | `""` | Script yerine dev sunucusunu başlatan, yazıldığı gibi çalışan komut satırı (ör. `php artisan dev`). İçinde `{port}` geçen yere Pitwall boş bir port yazar; arama `pitwall.port` değerinden, yoksa 8000'den başlar. Boşsa script çalışır. |
 | `pitwall.workingFolder` | `""` | Uygulama bir alt klasördeyse dev sunucusunun çalışacağı klasör, projeye göre (ör. `project`). `package.json`, lock dosyası, `vite.config` ve `.env` de oradan okunur. Boşsa projenin kendi klasörü; proje dışını gösteren yol reddedilir. |
 | `pitwall.packageManager` | `auto` | `npm`, `pnpm`, `yarn` ya da `bun`. `auto` lock dosyasına bakar. |
 | `pitwall.port` | `0` | Kullanılacak port. `0` = `vite.config` içindeki `server.port`, yoksa 5173; `vite.config` yoksa script'in seçtiği. |
 | `pitwall.autoStart` | `lastSession` | Pencere açılınca ne başlasın: `lastSession`, `favorites`, `workspace` ya da `off`. |
 | `pitwall.autoStartOpensUrl` | `false` | Otomatik başlatma da tarayıcı açsın. |
 | `pitwall.openUrlOnStart` | `false` | Sunucuyu başlatınca tarayıcıyı aç. |
-| `pitwall.url` | `""` | Açılacak sabit adres. Boşsa `APP_URL`, sonra `<klasör>.test`, sonra sunucunun adresi. |
+| `pitwall.url` | `""` | Açılacak sabit adres. Boşsa `pitwall.command` `{port}` alıyorsa sunucunun bastığı adres; değilse `APP_URL`, sonra `<klasör>.test`, sonra sunucunun adresi. |
 | `pitwall.openUrlTimeoutMs` | `15000` | Sunucu adres basmazsa bu süre sonunda bilinen adres açılır. |
 | `pitwall.revealTerminal` | `false` | Başlatınca çıktı kanalını öne getir. |
 | `pitwall.restartDelayMs` | `600` | Durdurma sinyali ile zorla kapatma arasındaki bekleme. |

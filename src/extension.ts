@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { ClaudeWatch } from './claude';
-import { hasScript, pickFolder } from './resolve';
+import { hasScript, pickFolder, plainCommand } from './resolve';
 import { killOrphan } from './process';
 import { adoptOldStorage, OLD_EXTENSION_ID, sharedDir } from './storage';
 import { ownedProjects, Registry, samePath, type RemoteCommand } from './registry';
@@ -539,7 +539,8 @@ async function publishTerminals(): Promise<void> {
 
 /**
  * Adres düğmesi. Sunucunun bastığı vite adresi değil, projenin gerçek adresi açılır:
- * ayar > `.env` APP_URL > Herd varsayılanı > (başka yoksa) sunucunun adresi.
+ * ayar > `{port}` alan kendi komutun bastığı adres > `.env` APP_URL > Herd varsayılanı > (başka
+ * yoksa) sunucunun adresi.
  */
 async function openNodeUrl(node: ProjectNode): Promise<void> {
     const target = targetFromPath(node.state.folderPath, node.state.name);
@@ -695,12 +696,19 @@ async function scriptAvailable(folder: vscode.WorkspaceFolder, script: string): 
     return scriptAvailableAt(targetFromFolder(folder), script);
 }
 
-/** Script çalışma klasörünün package.json'ında aranır; klasör reddedilmişse yok sayılır. */
+/**
+ * Script çalışma klasörünün package.json'ında aranır; klasör reddedilmişse yok sayılır. Projenin
+ * kendi komut satırı (`pitwall.command`) varsa package.json'a bakılmaz.
+ */
 async function scriptAvailableAt(target: Target, script: string): Promise<boolean> {
     const work = workingFolderOf(target);
 
     if (!work) {
         return false;
+    }
+
+    if (plainCommand(vscode.workspace.getConfiguration('pitwall', target.uri).get<string>('command', ''))) {
+        return true;
     }
 
     const key = `${work.path}|${script}`;

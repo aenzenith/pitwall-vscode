@@ -12,15 +12,20 @@ import {
     detectPackageManager,
     detectPortConflict,
     diedOnBusyPort,
+    fillPort,
+    hasPortSlot,
     hasScript,
     herdFallbackUrl,
     isProbed,
     isUnsafeScript,
     isUpdateLine,
     nextAddress,
+    ownPortUrl,
     parseAppUrl,
     parseVitePort,
+    plainCommand,
     resolveWorkingFolder,
+    SLOT_BASE,
     type PackageManager,
     type ServerAddress,
 } from './resolve';
@@ -60,6 +65,11 @@ type Run = {
      * port); script portunu kendi seçiyorsa undefined.
      */
     asked?: number;
+    /**
+     * Portunu Pitwall veriyor (script'e `--port`, kendi komut satırına `{port}`): dolu port boş
+     * olanla değiştirilebilir.
+     */
+    movable: boolean;
     /** Çıktıdan okunan adres ve ne kadar kesin olduğu (`url` ve `port` ondan gelir). */
     address?: ServerAddress;
     /**
@@ -249,8 +259,10 @@ export class DevRunner {
 
         const config = vscode.workspace.getConfiguration('pitwall', target.uri);
         const script = config.get<string>('script', 'dev');
+        // Projenin kendi komut satırı (`pitwall.command`): script'in yerine yazıldığı gibi çalışır.
+        const own = plainCommand(config.get<string>('command', ''));
 
-        if (isUnsafeScript(script)) {
+        if (!own && isUnsafeScript(script)) {
             void vscode.window.showErrorMessage(vscode.l10n.t('Pitwall will not run this script: "{0}"', script));
 
             return;
@@ -271,7 +283,7 @@ export class DevRunner {
             return;
         }
 
-        if (!(await this.scriptExists(work.uri, script))) {
+        if (!own && !(await this.scriptExists(work.uri, script))) {
             void vscode.window.showErrorMessage(
                 vscode.l10n.t('{0}: package.json has no "{1}" script.', target.name, script),
             );
@@ -279,12 +291,9 @@ export class DevRunner {
             return;
         }
 
-        const manager = await this.resolvePackageManager(work.uri, config);
-        const { args, port: asked } =
-            extraArgs.length > 0
-                ? { args: extraArgs, port: portArg(extraArgs) }
-                : await this.freePortArgs(target, work.uri, config);
-        const command = buildCommand(manager, script, args);
+        const { command, asked, movable } = own
+            ? await this.ownCommand(target, own, config, extraArgs)
+            : await this.scriptCommand(target, work.uri, script, config, extraArgs);
         const channel = this.channelFor(target);
 
         channel.clear();
@@ -318,6 +327,7 @@ export class DevRunner {
             openUrl: openUrl && config.get<boolean>('openUrlOnStart', false),
             settled: false,
             asked,
+            movable,
         };
 
         this.runs.set(target.path, run);
@@ -714,7 +724,7 @@ export class DevRunner {
         run: Run,
         conflict: { port: number; fatal: boolean },
     ): Promise<void> {
-        if (!diedOnBusyPort(conflict, run.address, run.asked) || this.retried.has(target.path)) {
+        if (!run.movable || !diedOnBusyPort(conflict, run.address, run.asked) || this.retried.has(target.path)) {
             return;
         }
 
@@ -834,6 +844,53 @@ export class DevRunner {
     }
 
     /**
+     * Script'in komutu: paket yöneticisiyle `run <script>`, port isteyen projede `-- --port`.
+     *
+     * @param extraArgs Dolu porttan taşınırken verilen `['--port', '5176']`.
+     */
+    private async scriptCommand(
+        target: Target,
+        work: vscode.Uri,
+        script: string,
+        config: vscode.WorkspaceConfiguration,
+        extraArgs: readonly string[],
+    ): Promise<{ command: string; asked?: number; movable: boolean }> {
+        const manager = await this.resolvePackageManager(work, config);
+        const { args, port: asked } =
+            extraArgs.length > 0
+                ? { args: extraArgs, port: portArg(extraArgs) }
+                : await this.freePortArgs(target, work, config);
+
+        return { command: buildCommand(manager, script, args), asked, movable: true };
+    }
+
+    /**
+     * Projenin kendi komut satırı (`pitwall.command`), yazıldığı gibi. Pitwall okuyamadığı satıra bir
+     * şey eklemez: `{port}` varsa oraya `pitwall.port`'tan (yoksa `SLOT_BASE`'ten) ilk boş portu
+     * yazar, yoksa portu komutun kendisinindir ve ayardaki port yalnız adresin arandığı porttur.
+     *
+     * @param extraArgs Dolu porttan taşınırken verilen `['--port', '5176']`.
+     */
+    private async ownCommand(
+        target: Target,
+        line: string,
+        config: vscode.WorkspaceConfiguration,
+        extraArgs: readonly string[],
+    ): Promise<{ command: string; asked?: number; movable: boolean }> {
+        const configured = config.get<number>('port', 0);
+        const named = Number.isInteger(configured) && configured > 0 ? configured : undefined;
+
+        if (!hasPortSlot(line)) {
+            return { command: line, asked: named, movable: false };
+        }
+
+        const base = named ?? SLOT_BASE;
+        const port = portArg(extraArgs) ?? (await this.reserveFreePort(base, target.path)) ?? base;
+
+        return { command: fillPort(line, port), asked: port, movable: true };
+    }
+
+    /**
      * Dinlenmeyen ve bu oturumda az önce dağıtılmamış ilk portu bulur.
      * Toplu başlatmada sunucular henüz dinlemeye başlamadığı için yalnız sokete bakmak yetmez.
      * Projenin kendi ayırdığı port ona yine verilir: yeniden başlatılan sunucu aynı adreste kalır.
@@ -906,18 +963,23 @@ export class DevRunner {
     /* ---------- adres ---------- */
 
     /**
-     * Açılacak adres. Sıra kesin: ayar > `.env` içindeki APP_URL > Herd varsayılanı
-     * (Laravel projesiyse) > sunucunun kendi adresi. `.env` ve `artisan` çalışma klasöründe
-     * aranır (reddedilmişse projenin kendisinde); Herd adı projenin klasör adıdır.
+     * Açılacak adres. Sıra kesin: ayar > `{port}` alan kendi komutun bastığı adres (`ownPortUrl`)
+     * > `.env` içindeki APP_URL > Herd varsayılanı (Laravel projesiyse) > sunucunun kendi adresi.
+     * `.env` ve `artisan` çalışma klasöründe aranır (reddedilmişse projenin kendisinde); Herd adı
+     * projenin klasör adıdır.
      */
     public async resolveUrl(target: Target, localUrl?: string): Promise<string | undefined> {
-        const configured = vscode.workspace
-            .getConfiguration('pitwall', target.uri)
-            .get<string>('url', '')
-            .trim();
+        const config = vscode.workspace.getConfiguration('pitwall', target.uri);
+        const configured = config.get<string>('url', '').trim();
 
         if (configured) {
             return configured;
+        }
+
+        const own = ownPortUrl(plainCommand(config.get<string>('command', '')), localUrl);
+
+        if (own) {
+            return own;
         }
 
         const work = workingFolderOf(target)?.uri ?? target.uri;

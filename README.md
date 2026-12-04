@@ -69,13 +69,14 @@ The bulk commands cover every window; work for another window's project is hande
 | Setting | Default | Description |
 |---|---|---|
 | `pitwall.script` | `dev` | npm script to run. |
+| `pitwall.command` | `""` | Command line that starts the dev server in place of the script, run as written (e.g. `php artisan dev`). Pitwall puts a free port where it says `{port}`, the first from `pitwall.port`, else from 8000. Empty = the script. |
 | `pitwall.workingFolder` | `""` | Folder the dev server runs in when the app lives in a subfolder, relative to the project (e.g. `project`). Its `package.json`, lock file, `vite.config` and `.env` are the ones read. Empty = the project's folder; a path leading outside the project is refused. |
 | `pitwall.packageManager` | `auto` | `npm`, `pnpm`, `yarn` or `bun`. `auto` reads the lock file. |
 | `pitwall.port` | `0` | Port to use. `0` = `server.port` from `vite.config`, otherwise 5173; without a `vite.config`, the one the script picks. |
 | `pitwall.autoStart` | `lastSession` | What to start when the window opens: `lastSession`, `favorites`, `workspace` or `off`. |
 | `pitwall.autoStartOpensUrl` | `false` | Let auto start open the browser too. |
 | `pitwall.openUrlOnStart` | `false` | Open the browser when you start a server. |
-| `pitwall.url` | `""` | Fixed address to open. Empty = `APP_URL`, then `<folder>.test`, then the server's address. |
+| `pitwall.url` | `""` | Fixed address to open. Empty = the address the server prints when `pitwall.command` takes `{port}`, else `APP_URL`, then `<folder>.test`, then the server's address. |
 | `pitwall.openUrlTimeoutMs` | `15000` | If the server prints no address, open the known one after this delay. |
 | `pitwall.revealTerminal` | `false` | Bring the output channel to the front on start. |
 | `pitwall.restartDelayMs` | `600` | Wait between the stop signal and a forced kill. |

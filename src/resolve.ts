@@ -70,6 +70,46 @@ export function buildCommand(manager: PackageManager, script: string, args: read
     return `${manager} run ${name}${tail}`;
 }
 
+/** Projenin kendi komut satırında (`pitwall.command`) Pitwall'ın port yazacağı yer. */
+export const PORT_SLOT = '{port}';
+
+/**
+ * `{port}` taşıyan komuta, proje bir port vermediyse aramanın başladığı port (`php artisan serve`
+ * ve Django bunu kullanır).
+ */
+export const SLOT_BASE = 8000;
+
+/**
+ * `pitwall.command` ayarı olduğu gibi çalışacak haliyle: kırpılmış; boşsa ya da kontrol karakteri
+ * taşıyorsa (ikinci bir satır ikinci bir komut olurdu) undefined.
+ */
+export function plainCommand(value: string | undefined): string | undefined {
+    const line = (value ?? '').trim();
+
+    // eslint-disable-next-line no-control-regex
+    return line !== '' && !/[\u0000-\u001f\u007f-\u009f]/.test(line) ? line : undefined;
+}
+
+/** Komut satırı Pitwall'dan port alıyor mu. */
+export function hasPortSlot(line: string): boolean {
+    return line.includes(PORT_SLOT);
+}
+
+/**
+ * Kendi komut satırı Pitwall'ın verdiği portu alan (`{port}`) sunucuya gidilecek adres: bastığı
+ * adres. `.env`'deki APP_URL ve Herd'ün `<klasör>.test` adresi başka bir sunucuyu gösterir; bu adres
+ * onlardan önce gelir. `{port}` yoksa ya da sunucu adres basmadıysa undefined: sıra eskisi gibi.
+ * Uygulamadaki `resolve_url` ile aynı.
+ */
+export function ownPortUrl(command: string | undefined, localUrl: string | undefined): string | undefined {
+    return command !== undefined && hasPortSlot(command) ? localUrl : undefined;
+}
+
+/** Komut satırının çalışan hali: içindeki her `{port}` yerine `port` yazılır. */
+export function fillPort(line: string, port: number): string {
+    return line.split(PORT_SLOT).join(String(port));
+}
+
 /**
  * package.json içeriğinden script'in var olup olmadığına bakar.
  *

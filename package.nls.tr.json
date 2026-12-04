@@ -22,6 +22,7 @@
     "command.removeFavorite": "Favorilerden çıkar",
     "command.showClaudePending": "Claude'un beklediği projeleri göster",
     "config.script": "Çalıştırılacak npm script'inin adı.",
+    "config.command": "Dev sunucusunu bu komut satırı başlatır (ör. `php artisan dev`) ve `#pitwall.script#` yerine yazıldığı gibi çalışır. İçinde `{port}` geçen yere Pitwall boş bir port yazar; arama `#pitwall.port#` değerinden, o da boşsa 8000'den başlar. Boş bırakılırsa script çalışır.",
     "config.workingFolder": "Dev sunucusunun çalışacağı klasör; uygulaması bir alt klasörde duran projeler için. Projenin klasörüne göre yazılır (ör. `project`), boş bırakılırsa projenin kendi klasörü kullanılır. `package.json`, lock dosyası, `vite.config` ve `.env` de bu klasörden okunur. Mutlak yol ancak projenin klasörünün içini gösteriyorsa geçer.",
     "config.packageManager": "Paket yöneticisi. auto = lock dosyasından bulunur.",
     "config.port": "Projenin istediği port. `0` = otomatik: `vite.config` içindeki `server.port`, o da yoksa 5173. Port doluysa üstündeki ilk boş port kullanılır. Burada port ve `vite.config` yoksa script kendi seçtiği portta kalır.",
@@ -32,7 +33,7 @@
     "config.autoStart.workspace": "Bu pencerenin bütün kök klasörlerini kaldır.",
     "config.autoStartOpensUrl": "Otomatik başlatma da tarayıcı açsın mı. Kapalıyken sunucular sessizce kalkar.",
     "config.openUrlOnStart": "Başlatınca tarayıcıyı aç. Kapalıyken adres yalnız satırdaki bağlantı düğmesiyle açılır.",
-    "config.url": "Açılacak sabit adres. Boşsa: `.env` içindeki `APP_URL` → Laravel projesinde `https://<klasör>.test` → son çare dev sunucusunun bastığı adres.",
+    "config.url": "Açılacak sabit adres. Boşsa: `#pitwall.command#` `{port}` alıyorsa dev sunucusunun bastığı adres; değilse `.env` içindeki `APP_URL` → Laravel projesinde `https://<klasör>.test` → son çare dev sunucusunun bastığı adres.",
     "config.openUrlTimeoutMs": "Sunucu adres basmazsa bu süre sonunda bilinen adres açılır (ms).",
     "config.revealTerminal": "Başlatınca projenin çıktı kanalını öne getir.",
     "config.restartDelayMs": "Durdurma sinyali ile sürecin kapatılması arasındaki bekleme (ms)."
