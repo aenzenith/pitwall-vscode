@@ -48,6 +48,12 @@ export type TailVerdict = {
     cwd?: string;
     /** Karar veren satırın zamanı. Tur sürüyorsa tur en geç o an başlamıştır (`sessionPhase`). */
     at?: number;
+    /**
+     * Karar veren satır, Claude Code'un kestiği turun işareti (`interruptedByCancel`: Esc, ya da
+     * girdisi kapandı): `Stop` gelmese ve onu boşta diyecek süreç kalmasa da o tur bitmiştir.
+     * Yalnız alan okunur, satırın metni hiç. Uygulamadaki `Verdict::cut`.
+     */
+    cut?: boolean;
 };
 
 export type SeenBook = {
@@ -101,7 +107,7 @@ export function readTail(lines: string[]): TailVerdict | undefined {
         const at = Date.parse(entry.timestamp) || undefined;
 
         if (entry.type === 'user') {
-            return { cwd, at };
+            return entry.interruptedByCancel === true ? { cwd, at, cut: true } : { cwd, at };
         }
 
         const message = entry.message ?? {};
@@ -135,7 +141,8 @@ export function readTail(lines: string[]): TailVerdict | undefined {
  * - Süren tur, Claude Code oturuma o turun başından (kayıttaki son satırının zamanından)
  *   itibaren boşta (`idle`, `shell`) dediyse bitmiştir: kullanıcı kesti (Esc), `Stop` gelmez.
  *   Sessizce biter: bekleyen tur da turuncu nokta da yok. Turun başından önce yazılmış söz (yeni
- *   istem için dosya henüz yazılmamış) bir şey değiştirmez.
+ *   istem için dosya henüz yazılmamış) bir şey değiştirmez. Kaydın son satırı Claude Code'un
+ *   kestiği turun işaretiyse (`TailVerdict.cut`) de öyle: onu boşta diyecek süreç kalmamış olabilir.
  * - Turu sürerken meşgulse ya da son 5 dakikada yazıldıysa çalışıyor: tek bir araç çağrısı,
  *   kayda satır düşmeden bundan uzun sürebilir.
  */
@@ -168,7 +175,10 @@ export function sessionPhase(
         return { phase: 'waiting', turn };
     }
 
-    const interrupted = resting(live) && live?.since !== undefined && verdict.at !== undefined && live.since >= verdict.at;
+    // Kaydın son satırı kesildiğini söylüyorsa da biter: süreç gitmiş olabilir (uygulamada `cut_at`).
+    const interrupted =
+        (verdict.cut === true && verdict.at !== undefined) ||
+        (resting(live) && live?.since !== undefined && verdict.at !== undefined && live.since >= verdict.at);
 
     if (!turn && (busy || (modified > recent && !interrupted))) {
         return { phase: 'working' };
