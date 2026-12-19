@@ -4,6 +4,18 @@ All notable changes to this extension are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases are cut
 by release-please from Conventional Commits.
 
+## [1.3.0](https://github.com/aenzenith/pitwall-vscode/compare/v1.2.1...v1.3.0) (2026-12-19)
+
+
+### Features
+
+* **server:** a workspace's dev server ran a command line of its own ([d297900](https://github.com/aenzenith/pitwall-vscode/commit/d297900cbfd1a8a2fa0fdbd0b81234526554bd59))
+
+
+### Bug Fixes
+
+* **claude:** a turn cut with Esc no longer looked at work once Claude had quit ([5510186](https://github.com/aenzenith/pitwall-vscode/commit/55101863811d30628be18ad864378bdca867b598))
+
 ## [1.2.1](https://github.com/aenzenith/pitwall-vscode/compare/v1.2.0...v1.2.1) (2026-10-24)
 
 
