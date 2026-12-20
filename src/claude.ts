@@ -247,6 +247,9 @@ export class ClaudeWatch extends EventEmitter {
 
     private readonly seenFile: string;
 
+    /** Uygulamanın projeden ayırdığı oturumlar (`apartSessions`). */
+    private readonly apartFile: string;
+
     private readonly files = new Map<string, CachedFile>();
 
     private pendingByPath = new Map<string, ClaudeTurn>();
@@ -257,6 +260,7 @@ export class ClaudeWatch extends EventEmitter {
         super();
 
         this.seenFile = path.join(storageDir, 'claude-seen.json');
+        this.apartFile = path.join(storageDir, 'apart-sessions.json');
     }
 
     /** Projenin bakılmamış son işi. */
@@ -283,6 +287,7 @@ export class ClaudeWatch extends EventEmitter {
         const looking = new Set(lookingAt);
         const dirs = this.listDirs();
         const live = this.liveSessions();
+        const apart = this.apartSessions();
         const now = Date.now();
         const recent = now - WORKING_WINDOW_MS;
         const next = new Map<string, ClaudeTurn>();
@@ -291,7 +296,7 @@ export class ClaudeWatch extends EventEmitter {
 
         for (const folderPath of new Set(folderPaths)) {
             const baseline = book.paths[folderPath] ?? book.since;
-            let states = this.statesFor(folderPath, dirs, baseline, recent, live);
+            let states = this.statesFor(folderPath, dirs, baseline, recent, live, apart);
 
             if (looking.has(folderPath)) {
                 const at = seenUpTo(states, now);
@@ -300,7 +305,7 @@ export class ClaudeWatch extends EventEmitter {
                 if (at > baseline && states.some((state) => state.phase === 'waiting' && state.fromLog)) {
                     book.paths[folderPath] = at;
                     touched = true;
-                    states = this.statesFor(folderPath, dirs, at, recent, live);
+                    states = this.statesFor(folderPath, dirs, at, recent, live, apart);
                 }
 
                 // Açık istem görülmüş yazılmaz (uygulama onu yine haber verir), yalnız burada işaret konmaz.
@@ -336,13 +341,14 @@ export class ClaudeWatch extends EventEmitter {
         const now = Date.now();
         const dirs = this.listDirs();
         const live = this.liveSessions();
+        const apart = this.apartSessions();
         const recent = now - WORKING_WINDOW_MS;
-        const at = seenUpTo(this.statesFor(folderPath, dirs, book.paths[folderPath] ?? book.since, recent, live), now);
+        const at = seenUpTo(this.statesFor(folderPath, dirs, book.paths[folderPath] ?? book.since, recent, live, apart), now);
 
         book.paths[folderPath] = at;
         this.writeSeen(book);
 
-        const left = at < now ? newestWaiting(this.statesFor(folderPath, dirs, at, recent, live)) : undefined;
+        const left = at < now ? newestWaiting(this.statesFor(folderPath, dirs, at, recent, live, apart)) : undefined;
         const known = this.pendingByPath.get(folderPath);
 
         if (left) {
@@ -359,9 +365,16 @@ export class ClaudeWatch extends EventEmitter {
     /**
      * Projenin oturumlarının hâli. Bakıldıktan ve son 5 dakikadan önce yazılmış kayıt atlanır;
      * Claude Code'un meşgul ya da istem açık dediği oturum ne zaman yazılmış olursa olsun
-     * sayılır: alt ajanları kendi kayıtlarına yazar.
+     * sayılır: alt ajanları kendi kayıtlarına yazar. Uygulamanın ayırdığı oturum (`apart`) hiç sayılmaz.
      */
-    private statesFor(folderPath: string, dirs: string[], baseline: number, recent: number, live: Map<string, LiveStatus>): SessionState[] {
+    private statesFor(
+        folderPath: string,
+        dirs: string[],
+        baseline: number,
+        recent: number,
+        live: Map<string, LiveStatus>,
+        apart: Set<string>,
+    ): SessionState[] {
         const encoded = foldCase(encodeProjectPath(folderPath));
         const inside = foldCase(folderPath + path.sep);
         const since = Math.min(baseline, recent);
@@ -377,7 +390,7 @@ export class ClaudeWatch extends EventEmitter {
                 continue;
             }
 
-            for (const log of this.logsIn(path.join(this.root, dir), since, live)) {
+            for (const log of this.logsIn(path.join(this.root, dir), since, live, apart)) {
                 const status = live.get(log.id);
                 // Kararı olmayan kayıt (yalnız meta satırlar) Claude Code'un sözüyle değerlendirilir.
                 const verdict = log.verdict ?? (exact && followed(status) ? {} : undefined);
@@ -397,9 +410,9 @@ export class ClaudeWatch extends EventEmitter {
 
     /**
      * Klasördeki, `since` sonrası yazılmış ya da Claude Code'un meşgul veya istem açık dediği
-     * oturumların kayıtları.
+     * oturumların kayıtları; `apart` içindekiler hiç açılmaz.
      */
-    private logsIn(dir: string, since: number, live: Map<string, LiveStatus>): SessionLog[] {
+    private logsIn(dir: string, since: number, live: Map<string, LiveStatus>, apart: Set<string>): SessionLog[] {
         const logs: SessionLog[] = [];
         let names: string[];
 
@@ -411,6 +424,11 @@ export class ClaudeWatch extends EventEmitter {
 
         for (const name of names) {
             const id = name.slice(0, -'.jsonl'.length);
+
+            if (apart.has(id)) {
+                continue;
+            }
+
             const file = path.join(dir, name);
             let stat: fs.Stats;
 
@@ -477,6 +495,21 @@ export class ClaudeWatch extends EventEmitter {
         }
 
         return live;
+    }
+
+    /**
+     * Hiçbir projenin saymadığı oturumların kimlikleri: Pitwall uygulamasının turları ve Delta
+     * (`apart-sessions.json`, PROTOCOL.md). Kayıtları projenin klasörüne düşer ama onları uygulama
+     * izler, burada ne nokta ne halka koyarlar. Dosya yoksa ya da okunamıyorsa hiçbiri atlanmaz.
+     */
+    private apartSessions(): Set<string> {
+        try {
+            const { sessions } = JSON.parse(fs.readFileSync(this.apartFile, 'utf8'));
+
+            return new Set(Array.isArray(sessions) ? sessions : []);
+        } catch {
+            return new Set();
+        }
     }
 
     private listDirs(): string[] {
