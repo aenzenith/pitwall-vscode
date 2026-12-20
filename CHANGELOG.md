@@ -4,6 +4,14 @@ All notable changes to this extension are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases are cut
 by release-please from Conventional Commits.
 
+## [1.3.1](https://github.com/aenzenith/pitwall-vscode/compare/v1.3.0...v1.3.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **claude:** a finished lap of Pitwall's put the orange dot on its project ([d22ef2b](https://github.com/aenzenith/pitwall-vscode/commit/d22ef2b1123e90541fd3e05b6135e6e4ff7f45ba))
+* **registry:** a power cut could leave the favourites full of NULs ([e8f25c7](https://github.com/aenzenith/pitwall-vscode/commit/e8f25c746717ebe51ea4dce1f07591f6a242e99e))
+
 ## [1.3.0](https://github.com/aenzenith/pitwall-vscode/compare/v1.2.1...v1.3.0) (2026-12-19)
 
 
