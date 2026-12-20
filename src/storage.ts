@@ -41,12 +41,67 @@ export function adoptOldStorage(targetDir: string, sourceDirs: readonly string[]
 /**
  * Dosyayı önce geçici adla yazıp sonra yerine taşır. Kaydı başka süreçler de okuduğu için
  * yarım yazılmış bir dosya hiç görünmez. Geçici ad `.json` ile bitmez; okuyucular onu atlar.
+ * Elektrik kesilirse yeni ad, diske hiç ulaşmamış baytların üstünde kalabilir: birkaç saniyede
+ * bir yazılan, kaybı önemsiz kayıtlar içindir.
  */
 export function writeAtomic(file: string, content: string): void {
     const temp = `${file}.${process.pid}.tmp`;
 
     fs.writeFileSync(temp, content, 'utf8');
     fs.renameSync(temp, file);
+}
+
+/**
+ * `writeAtomic` gibi yazar, ama elektrik kesilirse dosya ya eski ya yeni haliyle kalır, NUL
+ * baytlarla dolmaz: geçici dosya yerine taşınmadan önce, klasörü de taşındıktan sonra diske
+ * senkronlanır. Seyrek yazılan ve kaybı geri gelmeyen dosyalar içindir; uygulama da aynısını
+ * yapar (`registry::write_durable`).
+ */
+export function writeDurable(file: string, content: string): void {
+    const temp = `${file}.${process.pid}.tmp`;
+
+    try {
+        const fd = fs.openSync(temp, 'w');
+
+        try {
+            fs.writeFileSync(fd, content, 'utf8');
+            fs.fsyncSync(fd);
+        } finally {
+            fs.closeSync(fd);
+        }
+
+        fs.renameSync(temp, file);
+    } catch (error) {
+        try {
+            fs.unlinkSync(temp);
+        } catch {
+        }
+
+        throw error;
+    }
+
+    syncFolder(path.dirname(file));
+}
+
+/**
+ * Klasörü diske senkronlar ki yeni ad da kesintiden sağ çıksın. Windows klasörü dosya gibi
+ * açmaz, orada atlanır. Senkronlanamayan klasör olduğu gibi kalır: dosya zaten yerindedir.
+ */
+function syncFolder(dir: string): void {
+    if (process.platform === 'win32') {
+        return;
+    }
+
+    try {
+        const fd = fs.openSync(dir, 'r');
+
+        try {
+            fs.fsyncSync(fd);
+        } finally {
+            fs.closeSync(fd);
+        }
+    } catch {
+    }
 }
 
 /**

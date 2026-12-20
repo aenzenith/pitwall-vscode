@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { setAside, writeAtomic } from './storage';
+import { setAside, writeAtomic, writeDurable } from './storage';
 
 /**
  * Satırda gösterilecek sorun notu.
@@ -391,7 +391,7 @@ export class Registry extends EventEmitter {
         }
 
         try {
-            writeAtomic(this.favoritesFile, JSON.stringify(next, null, 2));
+            writeDurable(this.favoritesFile, JSON.stringify(next, null, 2));
         } catch {
             return exists;
         }
